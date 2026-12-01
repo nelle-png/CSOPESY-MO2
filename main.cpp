@@ -7,7 +7,7 @@
 #include "ProcessFactory.h"
 #include "Report.h"
 #include "Scheduler.h"
-#include "StubMemoryManager.h"   // TODO(Role C): replace with the real memory manager
+#include "DemandPagingManager.h"
 
 #include <algorithm>
 #include <climits>
@@ -30,8 +30,7 @@ int main() {
             std::cout << err << "\n";
             return false;
         }
-        // TODO(Role C): mem = std::make_unique<DemandPagingManager>(cfg.maxOverallMem, cfg.memPerFrame);
-        mem = std::make_unique<StubMemoryManager>(static_cast<std::uint32_t>(cfg.memPerFrame));
+        mem = std::make_unique<DemandPagingManager>(cfg.maxOverallMem, cfg.memPerFrame);
 
         auto cap = [](std::uint64_t v) { return static_cast<int>(std::min<std::uint64_t>(v, INT_MAX)); };
         sched = std::make_unique<Scheduler>(cfg.numCpu, cfg.roundRobin,
