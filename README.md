@@ -16,4 +16,4 @@
 
 ### Windows (MinGW-w64)
 ```bash
-g++ -std=c++17 -O2 -static -pthread main.cpp Console.cpp Scheduler.cpp Process.cpp Program.cpp Config.cpp BatchGenerator.cpp Report.cpp DemandPagingManager.cpp InstructionParser.cpp ProcessFactory.cpp ScreenCommands.cpp -o csopesy
+g++ -std=c++17 -O2 -static -pthread main.cpp Console.cpp Monitor.cpp Scheduler.cpp Process.cpp Program.cpp Config.cpp BatchGenerator.cpp Report.cpp DemandPagingManager.cpp InstructionParser.cpp ProcessFactory.cpp ScreenCommands.cpp -o csopesy
