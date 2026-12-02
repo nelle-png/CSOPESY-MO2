@@ -1,16 +1,17 @@
 // main.cpp - the real entry point; wires every role together.
 //
-// Build:  see README.txt  (add InstructionParser.cpp, ProcessFactory.cpp, ScreenCommands.cpp)
+// Build:  see README.txt
 #include "BatchGenerator.h"
 #include "Config.h"
 #include "Console.h"
+#include "DemandPagingManager.h"
 #include "ProcessFactory.h"
 #include "Report.h"
 #include "Scheduler.h"
-#include "DemandPagingManager.h"
 
 #include <algorithm>
 #include <climits>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 
@@ -18,7 +19,7 @@ int main() {
     // Declaration order matters: gen is destroyed before sched, and sched before mem,
     // so no core thread can touch memory after it is gone.
     Config cfg;
-    std::unique_ptr<IMemoryManager> mem;
+    std::unique_ptr<DemandPagingManager> mem;
     std::unique_ptr<Scheduler> sched;
     std::unique_ptr<BatchGenerator> gen;
 
@@ -34,9 +35,10 @@ int main() {
 
         auto cap = [](std::uint64_t v) { return static_cast<int>(std::min<std::uint64_t>(v, INT_MAX)); };
         sched = std::make_unique<Scheduler>(cfg.numCpu, cfg.roundRobin,
-                                            cap(cfg.quantumCycles), cap(cfg.delayPerExec));
+                                            cap(cfg.quantumCycles), cap(cfg.delayPerExec),
+                                            mem.get(), cfg.totalFrames());
         sched->start();
-        gen = std::make_unique<BatchGenerator>(*sched, cfg);
+        gen = std::make_unique<BatchGenerator>(*sched, cfg, mem.get());
         return true;
     };
 
@@ -68,6 +70,44 @@ int main() {
         std::string path = saveReport(*sched);
         if (path.empty()) std::cout << "Could not write csopesy-log.txt.\n\n";
         else std::cout << "Report generated at " << path << "!\n\n";
+    };
+
+    // [MO2, Role A] Main-menu process-smi and vmstat using CpuStats (D) and MemStats (C).
+    h.processSmi = [&] {
+        CpuStats cpu = sched->getCpuStats();
+        MemStats ms = mem->stats();
+        std::vector<ProcessInfo> running = sched->getRunningProcesses();
+        std::uint64_t memUtil = ms.totalMemory ? (ms.usedMemory * 100 / ms.totalMemory) : 0;
+
+        std::cout << "--------------------------------------------\n"
+                  << "| PROCESS-SMI V01.00 Driver Version: 01.00 |\n"
+                  << "--------------------------------------------\n"
+                  << "CPU-Util: " << cpu.cpuUtilization << "%\n"
+                  << "Memory Usage: " << ms.usedMemory << "B / " << ms.totalMemory << "B\n"
+                  << "Memory Util: " << memUtil << "%\n\n"
+                  << "============================================\n"
+                  << "Running processes and memory usage:\n"
+                  << "--------------------------------------------\n";
+        for (const ProcessInfo& p : running) {
+            auto it = ms.residentBytes.find(p.pid);
+            std::uint64_t procMem = (it != ms.residentBytes.end()) ? it->second : 0;
+            std::cout << p.name << " " << procMem << "B\n";
+        }
+        std::cout << "--------------------------------------------\n\n";
+    };
+
+    h.vmstat = [&] {
+        CpuStats cpu = sched->getCpuStats();
+        MemStats ms = mem->stats();
+
+        std::cout << std::setw(12) << ms.totalMemory << " B total memory\n"
+                  << std::setw(12) << ms.usedMemory << " B used memory\n"
+                  << std::setw(12) << ms.freeMemory << " B free memory\n"
+                  << std::setw(12) << cpu.idleCpuTicks << " idle cpu ticks\n"
+                  << std::setw(12) << cpu.activeCpuTicks << " active cpu ticks\n"
+                  << std::setw(12) << cpu.totalCpuTicks << " total cpu ticks\n"
+                  << std::setw(12) << ms.pagesPagedIn << " num paged in\n"
+                  << std::setw(12) << ms.pagesPagedOut << " num paged out\n\n";
     };
 
     Console(std::move(h)).run();

@@ -25,6 +25,10 @@ struct ConsoleHooks{
     std::function<void()> screenLs;
     std::function<void()> reportUtil;
 
+    // [MO2, Role A] main-menu process-smi and vmstat summaries
+    std::function<void()> processSmi;
+    std::function<void()> vmstat;
+
     // finds process by name in any state, returns nullptr if it does not exist
     std::function<std::shared_ptr<Process>(const std::string&)> findProcess;
 
