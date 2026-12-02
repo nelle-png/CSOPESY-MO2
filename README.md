@@ -1,4 +1,4 @@
-# CSOPESY Major Output 2: Multitasking OS
+# CSOPESY MO2: Multitasking OS
 
 - **Section:** S01
 - **Members:** Espineli, Nyan | Guarin, Raine | Montaño, Rovin | Tolentino, Winelle
