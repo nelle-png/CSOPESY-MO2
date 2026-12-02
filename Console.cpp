@@ -91,10 +91,11 @@ bool Console::mainCommand(const std::vector<std::string>& args, const std::strin
         hooks_.schedulerStop();
     } else if(cmd == "report-util" && args.size() == 1){
         hooks_.reportUtil();
-    // TODO (Role A): Handle main-menu `process-smi` and `vmstat` (when args.size() == 1)
-    // by invoking hooks_.processSmi() and hooks_.vmstat(), and include `screen-ls`,
-    // `scheduler-test`, `process-smi`, and `vmstat` in the Usage check below.
-    } else if(cmd == "scheduler-start" || cmd == "scheduler-stop" || cmd == "report-util") {
+    } else if(cmd == "process-smi" && args.size() == 1){
+        hooks_.processSmi();
+    } else if(cmd == "vmstat" && args.size() == 1){
+        hooks_.vmstat();
+    } else if(cmd == "screen-ls" || cmd == "scheduler-start" || cmd == "scheduler-test" || cmd == "scheduler-stop" || cmd == "report-util" || cmd == "process-smi" || cmd == "vmstat") {
         std::cout << "Usage: " << cmd << "\n";
     } else{
         std::cout << "Unknown command: " << cmd << "\n";

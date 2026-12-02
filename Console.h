@@ -26,8 +26,8 @@ struct ConsoleHooks{
     std::function<void()> reportUtil;
 
     // TODO (Role A): Add main-menu hooks for `process-smi` and `vmstat`:
-    //   std::function<void()> processSmi;
-    //   std::function<void()> vmstat;
+    std::function<void()> processSmi;
+    std::function<void()> vmstat;
 
     // finds process by name in any state, returns nullptr if it does not exist
     std::function<std::shared_ptr<Process>(const std::string&)> findProcess;
