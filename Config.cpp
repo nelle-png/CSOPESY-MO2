@@ -110,7 +110,7 @@ bool loadConfig(const std::string& path, Config& out, std::string& error) {
             else if (s == "fcfs") cfg.roundRobin = false;
             else err += "config.txt: 'scheduler' must be \"fcfs\" or \"rr\", got " + val + ".\n";
         } else if (key == "quantum-cycles") {
-            readRange(key, val, 0, kMax32, cfg.quantumCycles, err);
+            readRange(key, val, 1, kMax32, cfg.quantumCycles, err);
         } else if (key == "batch-process-freq") {
             readRange(key, val, 1, kMax32, cfg.batchProcessFreq, err);
         } else if (key == "min-ins") {
@@ -139,9 +139,6 @@ bool loadConfig(const std::string& path, Config& out, std::string& error) {
 
     // Cross-field checks only make sense once every value parsed.
     if (err.empty()) {
-        if (cfg.roundRobin && cfg.quantumCycles < 1)
-            err += "config.txt: 'quantum-cycles' must be in [1, " + std::to_string(kMax32) +
-                   "] when scheduler is \"rr\", got " + std::to_string(cfg.quantumCycles) + ".\n";
         if (cfg.minIns > cfg.maxIns)
             err += "config.txt: 'min-ins' (" + std::to_string(cfg.minIns) +
                    ") must not exceed 'max-ins' (" + std::to_string(cfg.maxIns) + ").\n";

@@ -91,14 +91,7 @@ bool Console::mainCommand(const std::vector<std::string>& args, const std::strin
         hooks_.schedulerStop();
     } else if(cmd == "report-util" && args.size() == 1){
         hooks_.reportUtil();
-    } else if(cmd == "process-smi" && args.size() == 1){
-        if(hooks_.processSmi) hooks_.processSmi();
-        else std::cout << "process-smi is not configured.\n\n";
-    } else if(cmd == "vmstat" && args.size() == 1){
-        if(hooks_.vmstat) hooks_.vmstat();
-        else std::cout << "vmstat is not configured.\n\n";
-    } else if(cmd == "scheduler-start" || cmd == "scheduler-test" || cmd == "scheduler-stop" ||
-              cmd == "report-util" || cmd == "screen-ls" || cmd == "process-smi" || cmd == "vmstat") {
+    } else if(cmd == "scheduler-start" || cmd == "scheduler-stop" || cmd == "report-util") {
         std::cout << "Usage: " << cmd << "\n";
     } else{
         std::cout << "Unknown command: " << cmd << "\n";

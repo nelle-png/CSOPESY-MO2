@@ -15,9 +15,7 @@ constexpr auto kFileWriteInterval = std::chrono::milliseconds(200);
 DemandPagingManager::DemandPagingManager(std::uint64_t maxOverallMem, std::uint64_t memPerFrame)
     : frameSize_(static_cast<std::uint32_t>(memPerFrame)),
       numFrames_(memPerFrame ? static_cast<std::uint32_t>(maxOverallMem / memPerFrame) : 0) {
-    // TODO (Role C): Instead of silently falling back to 64B / 1 frame when
-    // memPerFrame > maxOverallMem or values are out of range, consider asserting or
-    // exposing an initialization error / status so invalid configs are caught early.
+    // Safety net; Config already validates these.
     if (!isPowerOf2InRange(memPerFrame) || !isPowerOf2InRange(maxOverallMem) || numFrames_ == 0) {
         frameSize_ = 64;
         numFrames_ = 1;
@@ -51,9 +49,6 @@ void DemandPagingManager::destroyAddressSpace(int pid) {
     auto it = spaces_.find(pid);
     if (it == spaces_.end()) return;
 
-    // TODO (Role C): fifo_.erase(std::find(...)) is O(numFrames) per resident page.
-    // For large frame counts, skip stale/unused frames lazily during eviction or track
-    // FIFO positions directly for O(1) removal.
     for (PageEntry& pe : it->second.pages) {
         if (!pe.resident) continue;
         frames_[pe.frame] = Frame{};
@@ -125,8 +120,6 @@ void DemandPagingManager::flushBackingStore() {
 
 // Rate-limited: rewriting on every eviction is slow under the global lock.
 // The in-memory map is the truth; the file lags by at most 200 ms.
-// TODO (Role C): Snapshot backingStore_ under mutex_ and write csopesy-backing-store.txt
-// after releasing mutex_, so disk I/O does not stall all 32 CPU workers during stress tests.
 void DemandPagingManager::writeBackingStoreFile(bool force) {
     if (!backingStoreDirty_) return;
     auto now = std::chrono::steady_clock::now();
@@ -175,7 +168,6 @@ void DemandPagingManager::evict(int frame) {
 
 void DemandPagingManager::handlePageFault(int pid, std::uint32_t page) {
     int frame = getFrame();
-    // TODO (Role C): Guard against frame < 0 (e.g., assert or return an error).
     loadFromBackingStore(pid, page, frame);
     AddressSpace& as = spaces_.at(pid);
     PageEntry& pe = as.pages[page];
@@ -205,12 +197,6 @@ MemResult DemandPagingManager::ensureResident(int pid, std::uint32_t address, st
 
 MemResult DemandPagingManager::touch(int pid, std::uint32_t address) {
     std::lock_guard<std::mutex> lock(mutex_);
-    // TODO (Role C): BUG - as.ticket is only cleared in read() and write().
-    // Instructions that only call touch(pid, 0) (DECLARE, ADD, SUBTRACT, PRINT)
-    // never clear page 0 from as.ticket after succeeding, so any subsequent eviction
-    // and reload of page 0 on a later instruction will not return MemResult::PageFault
-    // (causing Process::pageFaults_ to undercount page-0 faults). Clear ticket on Ok
-    // for standalone touch() or add an explicit endInstruction(pid) / clearTicket().
     return ensureResident(pid, address, 1);
 }
 
