@@ -8,6 +8,7 @@
 #include "Report.h"
 #include "Scheduler.h"
 #include "DemandPagingManager.h"
+#include "Monitor.h"
 
 #include <algorithm>
 #include <climits>
@@ -18,9 +19,8 @@ int main() {
     // Declaration order matters: gen is destroyed before sched, and sched before mem,
     // so no core thread can touch memory after it is gone.
     Config cfg;
-    // TODO (Role A): Change to std::unique_ptr<DemandPagingManager> mem so hooks
-    // can call mem->stats() to read MemStats for `process-smi` and `vmstat`.
-    std::unique_ptr<IMemoryManager> mem;
+    
+    std::unique_ptr<DemandPagingManager> mem;
     std::unique_ptr<Scheduler> sched;
     std::unique_ptr<BatchGenerator> gen;
 
@@ -73,10 +73,14 @@ int main() {
         else std::cout << "Report generated at " << path << "!\n\n";
     };
 
-    // TODO (Role A): Wire h.processSmi and h.vmstat here using:
-    //   - sched->getCpuStats() (CpuStats: cpuUtilization, idleCpuTicks, activeCpuTicks, totalCpuTicks)
-    //   - sched->getRunningProcesses() (ProcessInfo: pid, name, memBytes)
-    //   - mem->stats() (MemStats: totalMemory, usedMemory, freeMemory, pagesPagedIn, pagesPagedOut, residentBytes)
+    h.processSmi = [&] {
+        std::cout << formatProcessSmi(sched->getCpuStats(), mem->stats(),
+ sched->getRunningProcesses()) << "\n";
+    };
+    
+    h.vmstat = [&] {
+        std::cout << formatVmstat(sched->getCpuStats(), mem->stats()) << "\n";
+    };
 
     Console(std::move(h)).run();
 }
