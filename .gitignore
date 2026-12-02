@@ -1,0 +1,6 @@
+.vscode/
+csopesy.exe
+csopesy
+csopesy-backing-store.txt
+csopesy-log.txt
+*.o
