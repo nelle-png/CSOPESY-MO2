@@ -18,6 +18,8 @@ int main() {
     // Declaration order matters: gen is destroyed before sched, and sched before mem,
     // so no core thread can touch memory after it is gone.
     Config cfg;
+    // TODO (Role A): Change to std::unique_ptr<DemandPagingManager> mem so hooks
+    // can call mem->stats() to read MemStats for `process-smi` and `vmstat`.
     std::unique_ptr<IMemoryManager> mem;
     std::unique_ptr<Scheduler> sched;
     std::unique_ptr<BatchGenerator> gen;
@@ -34,9 +36,10 @@ int main() {
 
         auto cap = [](std::uint64_t v) { return static_cast<int>(std::min<std::uint64_t>(v, INT_MAX)); };
         sched = std::make_unique<Scheduler>(cfg.numCpu, cfg.roundRobin,
-                                            cap(cfg.quantumCycles), cap(cfg.delayPerExec));
+                                            cap(cfg.quantumCycles), cap(cfg.delayPerExec),
+                                            mem.get(), cfg.totalFrames());
         sched->start();
-        gen = std::make_unique<BatchGenerator>(*sched, cfg);
+        gen = std::make_unique<BatchGenerator>(*sched, cfg, mem.get());
         return true;
     };
 
@@ -69,6 +72,11 @@ int main() {
         if (path.empty()) std::cout << "Could not write csopesy-log.txt.\n\n";
         else std::cout << "Report generated at " << path << "!\n\n";
     };
+
+    // TODO (Role A): Wire h.processSmi and h.vmstat here using:
+    //   - sched->getCpuStats() (CpuStats: cpuUtilization, idleCpuTicks, activeCpuTicks, totalCpuTicks)
+    //   - sched->getRunningProcesses() (ProcessInfo: pid, name, memBytes)
+    //   - mem->stats() (MemStats: totalMemory, usedMemory, freeMemory, pagesPagedIn, pagesPagedOut, residentBytes)
 
     Console(std::move(h)).run();
 }
