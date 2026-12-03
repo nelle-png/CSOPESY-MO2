@@ -32,7 +32,7 @@ public:
     static constexpr const char* kUsage =
         "Usage:\n"
         "  screen -s <process name> <memory size>\n"
-        "  screen -c <process name> <memory size> \"<instructions>\"\n"
+        "  screen -c <process name> [memory size] \"<instructions>\"\n"
         "  screen -r <process name>\n"
         "  screen -ls\n\n";
 

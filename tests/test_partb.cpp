@@ -220,6 +220,8 @@ int main() {
         CHECK(!run("screen -c q 64 \"\"", out) && out.find("invalid command") == 0);
         CHECK(!run("screen -c q 64 \"JUMP 4\"", out) && out.find("invalid command") == 0);
         CHECK(!run("screen -c q 64 DECLARE a 1", out) && out.find("invalid command") == 0);
+        CHECK(run("screen -c nosize \"DECLARE varA 10; WRITE 0x500 varA; READ varC 0x500; PRINT(\\\"Result: \\\" + varC)\"", out));
+        CHECK(run("screen -c nosize1 \"PRINT(\\\"hi\\\")\"", out));   // one instruction = only 4 words
 
         // screen -r
         CHECK(!run("screen -r nobody", out) && out == "Process nobody not found.\n\n");

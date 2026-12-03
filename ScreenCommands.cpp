@@ -9,10 +9,10 @@
 
 namespace {
 
-// Everything after the first four whitespace-separated words (screen, -c, name, size).
-std::string afterFourWords(const std::string& line) {
+// Everything after the first `n` whitespace-separated words.
+std::string afterWords(const std::string& line, int n) {
     std::size_t pos = 0;
-    for (int w = 0; w < 4; ++w) {
+    for (int w = 0; w < n; ++w) {
         while (pos < line.size() && std::isspace(static_cast<unsigned char>(line[pos]))) ++pos;
         while (pos < line.size() && !std::isspace(static_cast<unsigned char>(line[pos]))) ++pos;
     }
@@ -37,7 +37,7 @@ bool extractQuoted(const std::string& s, std::string& out) {
 std::shared_ptr<Process> ScreenCommands::handle(const std::vector<std::string>& args,
                                                 const std::string& line) {
     if (args.size() == 4 && args[1] == "-s") return startRandom(args[2], args[3]);
-    if (args.size() >= 5 && args[1] == "-c") return startCustom(args[2], args[3], line);
+    if (args.size() >= 4 && args[1] == "-c") return startCustom(args[2], args[3], line);
     if (args.size() == 3 && args[1] == "-r") return resume(args[2]);
     std::cout << kUsage;
     return nullptr;
@@ -70,13 +70,16 @@ std::shared_ptr<Process> ScreenCommands::startCustom(const std::string& name, co
         std::cout << "Process " << name << " already exists.\n\n";
         return nullptr;
     }
+    bool noSize = !size.empty() && size[0] == '"';
     std::uint32_t bytes;
-    if (!parseMemSize(size, bytes)) {
+    if (noSize) {
+        bytes = static_cast<std::uint32_t>(hooks_.getConfig().maxMemPerProc);
+    } else if (!parseMemSize(size, bytes)) {
         std::cout << "invalid memory allocation\n\n";
         return nullptr;
     }
     std::string text;
-    if (!extractQuoted(afterFourWords(line), text)) {
+    if (!extractQuoted(afterWords(line, noSize ? 3 : 4), text)) {
         std::cout << "invalid command\n\n";
         return nullptr;
     }
