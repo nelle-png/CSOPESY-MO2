@@ -19,7 +19,8 @@ std::string buildReport(Scheduler& sched) {
           << p.done << " / " << p.total << "\n";
     o << "\nFinished processes:\n";
     for (const ProcessInfo& p : snap.finishedProcesses)
-        o << p.name << "  (" << p.createdAt << ")  Finished  "
+        o << p.name << "  (" << p.createdAt << ")  "
+          << (p.violated ? "Terminated (memory violation)" : "Finished") << "  "
           << p.done << " / " << p.total << "\n";
     o << "\nReady processes:\n";
     for (const ProcessInfo& p : snap.readyProcesses)
