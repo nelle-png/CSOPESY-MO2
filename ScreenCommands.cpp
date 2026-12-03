@@ -73,7 +73,7 @@ std::shared_ptr<Process> ScreenCommands::startCustom(const std::string& name, co
     bool noSize = !size.empty() && size[0] == '"';
     std::uint32_t bytes;
     if (noSize) {
-        bytes = static_cast<std::uint32_t>(hooks_.getConfig().maxMemPerProc);
+        bytes = 65536;   //largest size the spec allows; demand paging means unused pages cost nothing
     } else if (!parseMemSize(size, bytes)) {
         std::cout << "invalid memory allocation\n\n";
         return nullptr;
