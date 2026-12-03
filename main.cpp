@@ -1,6 +1,6 @@
 // main.cpp - the real entry point; wires every role together.
 //
-// Build:  see README.txt  (add InstructionParser.cpp, ProcessFactory.cpp, ScreenCommands.cpp)
+// Build:  see README.md
 #include "BatchGenerator.h"
 #include "Config.h"
 #include "Console.h"
@@ -74,8 +74,13 @@ int main() {
     };
 
     h.processSmi = [&] {
-        std::cout << formatProcessSmi(sched->getCpuStats(), mem->stats(),
- sched->getRunningProcesses()) << "\n";
+        // Every live process, not just the ones on a core: ready and sleeping
+        // processes can still hold frames.
+        SchedulerSnapshot snap = sched->getSnapshot();
+        std::vector<ProcessInfo> live = snap.runningProcesses;
+        live.insert(live.end(), snap.readyProcesses.begin(), snap.readyProcesses.end());
+        live.insert(live.end(), snap.sleepingProcesses.begin(), snap.sleepingProcesses.end());
+        std::cout << formatProcessSmi(sched->getCpuStats(), mem->stats(), live) << "\n";
     };
     
     h.vmstat = [&] {

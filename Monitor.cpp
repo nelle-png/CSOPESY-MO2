@@ -25,15 +25,16 @@ std::string formatProcessSmi(const CpuStats& cpu, const MemStats& mem, const std
         << "Running processes and memory usage:\n"
         << kSingle << "\n";
 
-    if(running.empty())
-        out << "(none)\n";
-    else{
-        for(const ProcessInfo& p : running){
-            auto it = mem.residentBytes.find(p.pid);
-            std::uint64_t resident = (it == mem.residentBytes.end()) ? 0 : it->second;
-            out << std::left << std::setw(20) << p.name << resident << "B\n";
-        }
+    bool any = false;
+    for(const ProcessInfo& p : running){
+        auto it = mem.residentBytes.find(p.pid);
+        std::uint64_t resident = (it == mem.residentBytes.end()) ? 0 : it->second;
+        if(resident == 0) continue;   // no pages in physical memory
+        out << std::left << std::setw(20) << p.name << resident << "B\n";
+        any = true;
     }
+    if(!any)
+        out << "(none)\n";
     out << kSingle << "\n";
     return out.str();
 }
