@@ -81,6 +81,7 @@ int main() {
         CHECK(backingStoreText().find("pid 1 page 1") != std::string::npos);
         CHECK(backingStoreText().find("EF BE") != std::string::npos);   // 0xBEEF, low byte first
 
+        m.endInstruction(1);
         std::uint16_t v = 0;
         CHECK(m.read(1, 0x44, v) == MemResult::PageFault);
         CHECK(retry([&] { return m.read(1, 0x44, v); }) == MemResult::Ok);

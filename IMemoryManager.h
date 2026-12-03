@@ -40,4 +40,9 @@ public:
     // An address that was never written reads as 0.
     virtual MemResult read(int pid, std::uint32_t address, std::uint16_t& out) = 0;
     virtual MemResult write(int pid, std::uint32_t address, std::uint16_t value) = 0;
+
+    // [MO2] The instruction that just ran is done. Until this is called,
+    // a page that already faulted once reloads without faulting again, so a
+    // restarted instruction always makes progress.
+    virtual void endInstruction(int /*pid*/) {}
 };

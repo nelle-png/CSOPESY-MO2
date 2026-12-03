@@ -119,14 +119,13 @@ private:
         std::uint32_t remaining;
     };
 
-    std::uint16_t read(const Operand& o) const { return o.isVar ? vars_[o.value] : o.value; }
+    
     void skipLoopMarkers();  // moves ip_ to the next leaf instruction or the end
     void finish();
 
     // [MO2]
-    static bool touchesVariables(const Instruction& in);
-    bool declareSlot(std::uint16_t slot);   // false: symbol table full, instruction is ignored
-    MemResult memTouch(IMemoryManager* mem, std::uint32_t addr);
+    MemResult loadOperand(IMemoryManager* mem, const Operand& o, std::uint16_t& out);
+    MemResult storeVar(IMemoryManager* mem, std::uint16_t slot, std::uint16_t value);
     MemResult memRead(IMemoryManager* mem, std::uint32_t addr, std::uint16_t& out);
     MemResult memWrite(IMemoryManager* mem, std::uint32_t addr, std::uint16_t value);
     void violate(std::uint32_t addr);
@@ -140,8 +139,7 @@ private:
 
     // Interpreter state (touched only by the running core)
     std::vector<Instruction> code_;
-    std::vector<std::uint16_t> vars_;  // all variables start at 0
-    std::vector<std::uint8_t> declared_;  // [MO2] slot has been declared (counts toward the 32 limit)
+    std::vector<std::int8_t> symIndex_;
     int declaredCount_ = 0;
     IMemoryManager* mem_ = nullptr;
     std::unordered_map<std::uint32_t, std::uint16_t> localMem_;  // used only when mem is nullptr

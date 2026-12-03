@@ -29,6 +29,7 @@ public:
     MemResult touch(int pid, std::uint32_t address) override;
     MemResult read(int pid, std::uint32_t address, std::uint16_t& out) override;
     MemResult write(int pid, std::uint32_t address, std::uint16_t value) override;
+    void endInstruction(int pid) override;
 
     MemStats stats() const;      // for vmstat / process-smi
     void flushBackingStore();    // write the backing-store file now

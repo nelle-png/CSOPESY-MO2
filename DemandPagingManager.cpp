@@ -205,12 +205,6 @@ MemResult DemandPagingManager::ensureResident(int pid, std::uint32_t address, st
 
 MemResult DemandPagingManager::touch(int pid, std::uint32_t address) {
     std::lock_guard<std::mutex> lock(mutex_);
-    // TODO (Role C): BUG - as.ticket is only cleared in read() and write().
-    // Instructions that only call touch(pid, 0) (DECLARE, ADD, SUBTRACT, PRINT)
-    // never clear page 0 from as.ticket after succeeding, so any subsequent eviction
-    // and reload of page 0 on a later instruction will not return MemResult::PageFault
-    // (causing Process::pageFaults_ to undercount page-0 faults). Clear ticket on Ok
-    // for standalone touch() or add an explicit endInstruction(pid) / clearTicket().
     return ensureResident(pid, address, 1);
 }
 
@@ -225,7 +219,6 @@ MemResult DemandPagingManager::read(int pid, std::uint32_t address, std::uint16_
         ensureResident(pid, address + 1, 1);
         std::uint8_t high = byteAt(as, address + 1);
         out = static_cast<std::uint16_t>(low) | (static_cast<std::uint16_t>(high) << 8);
-        as.ticket.clear();
     }
     return result;
 }
@@ -239,7 +232,12 @@ MemResult DemandPagingManager::write(int pid, std::uint32_t address, std::uint16
         byteAt(as, address) = static_cast<std::uint8_t>(value & 0xFF);
         ensureResident(pid, address + 1, 1);
         byteAt(as, address + 1) = static_cast<std::uint8_t>((value >> 8) & 0xFF);
-        as.ticket.clear();
     }
     return result;
+}
+
+void DemandPagingManager::endInstruction(int pid) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = spaces_.find(pid);
+    if (it != spaces_.end()) it->second.ticket.clear();
 }

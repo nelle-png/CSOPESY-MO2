@@ -18,35 +18,10 @@ Process::Process(std::string name, Program program)
       totalLines_(program.totalLines),
       memBytes_(program.memBytes),
       code_(std::move(program.code)),
-      vars_(program.varNames.size(), 0),
-      declared_(program.varNames.size(), 0),
+      symIndex_(program.varNames.size(), -1),
       texts_(std::move(program.texts)) {
     skipLoopMarkers();
     if (ip_ >= code_.size()) finish();  // empty program
-}
-
-bool Process::touchesVariables(const Instruction& in) {
-    switch (in.op) {
-        case Op::Declare:
-        case Op::Add:
-        case Op::Subtract:
-        case Op::Read:  return true;
-        case Op::Print:
-        case Op::Write: return in.lhs.isVar;
-        default:        return false;
-    }
-}
-
-bool Process::declareSlot(std::uint16_t slot) {
-    if (declared_[slot]) return true;
-    if (declaredCount_ >= kMaxVariables) return false;  // symbol table full: ignore
-    declared_[slot] = 1;
-    ++declaredCount_;
-    return true;
-}
-
-MemResult Process::memTouch(IMemoryManager* mem, std::uint32_t addr) {
-    return mem ? mem->touch(id_, addr) : MemResult::Ok;
 }
 
 MemResult Process::memRead(IMemoryManager* mem, std::uint32_t addr, std::uint16_t& out) {
@@ -60,6 +35,31 @@ MemResult Process::memWrite(IMemoryManager* mem, std::uint32_t addr, std::uint16
     if (mem) return mem->write(id_, addr, value);
     localMem_[addr] = value;
     return MemResult::Ok;
+}
+
+// A variable's value, read from the symbol table. Never declared: reads 0.
+MemResult Process::loadOperand(IMemoryManager* mem, const Operand& o, std::uint16_t& out) {
+    if (!o.isVar) { out = o.value; return MemResult::Ok; }
+    int idx = symIndex_[o.value];
+    if (idx < 0) { out = 0; return MemResult::Ok; }
+    return memRead(mem, static_cast<std::uint32_t>(idx) * 2, out);
+}
+
+// Writes a variable into the symbol table. A new variable gets the next free
+// entry only once the write succeeds, so a page fault leaves no trace.
+MemResult Process::storeVar(IMemoryManager* mem, std::uint16_t slot, std::uint16_t value) {
+    int idx = symIndex_[slot];
+    bool isNew = idx < 0;
+    if (isNew) {
+        if (declaredCount_ >= kMaxVariables) return MemResult::Ok;  // table full: ignored
+        idx = declaredCount_;
+    }
+    MemResult r = memWrite(mem, static_cast<std::uint32_t>(idx) * 2, value);
+    if (r == MemResult::Ok && isNew) {
+        symIndex_[slot] = static_cast<std::int8_t>(idx);
+        ++declaredCount_;
+    }
+    return r;
 }
 
 void Process::violate(std::uint32_t addr) {
@@ -81,57 +81,52 @@ StepResult Process::step(IMemoryManager* mem, std::uint64_t tick) {
         return StepResult::Violation;
     }
 
-    // 2. Variables live in the symbol table, which is page 0. No page 0, no execution.
-    //    Nothing has been changed yet, so a fault leaves ip where it is and the
-    //    instruction simply restarts next time.
-    if (touchesVariables(in) && memTouch(mem, 0) == MemResult::PageFault) {
+    using MR = MemResult;
+    auto pageFault = [this] {
         pageFaults_.fetch_add(1, std::memory_order_relaxed);
         return StepResult::PageFault;
-    }
+    };
 
     StepResult result = StepResult::Executed;
+    std::uint16_t a = 0, b = 0;
     switch (in.op) {
         case Op::Print: {
-            LogEntry e{std::time(nullptr), in.arg, 0,
+            if (in.lhs.isVar && loadOperand(mem, in.lhs, a) == MR::PageFault) return pageFault();
+            LogEntry e{std::time(nullptr), in.arg, a,
                        static_cast<std::int8_t>(core_.load(std::memory_order_relaxed)), in.lhs.isVar};
-            if (e.hasValue) e.value = vars_[in.lhs.value];
             std::lock_guard<std::mutex> lock(logMutex_);
             logs_.push_back(e);
             break;
         }
         case Op::Declare:
-            if (declareSlot(in.dst)) vars_[in.dst] = in.lhs.value;
+            if (storeVar(mem, in.dst, in.lhs.value) == MR::PageFault) return pageFault();
             break;
-        case Op::Add: {
-            std::uint32_t sum = std::uint32_t{read(in.lhs)} + read(in.rhs);
-            if (declareSlot(in.dst)) vars_[in.dst] = static_cast<std::uint16_t>(sum > kMaxU16 ? kMaxU16 : sum);
-            break;
-        }
+        case Op::Add:
         case Op::Subtract: {
-            std::uint16_t a = read(in.lhs), b = read(in.rhs);
-            if (declareSlot(in.dst)) vars_[in.dst] = a > b ? static_cast<std::uint16_t>(a - b) : 0;
+            if (loadOperand(mem, in.lhs, a) == MR::PageFault) return pageFault();
+            if (loadOperand(mem, in.rhs, b) == MR::PageFault) return pageFault();
+            std::uint32_t sum = std::uint32_t{a} + b;
+            std::uint16_t v = (in.op == Op::Add)
+                ? static_cast<std::uint16_t>(sum > kMaxU16 ? kMaxU16 : sum)
+                : static_cast<std::uint16_t>(a > b ? a - b : 0);
+            if (storeVar(mem, in.dst, v) == MR::PageFault) return pageFault();
             break;
         }
         case Op::Read: {
-            std::uint16_t v = 0;
-            MemResult r = memRead(mem, in.arg, v);
-            if (r == MemResult::PageFault) {
-                pageFaults_.fetch_add(1, std::memory_order_relaxed);
-                return StepResult::PageFault;
-            }
-            if (r == MemResult::Invalid) { violate(in.arg); return StepResult::Violation; }
-            if (declareSlot(in.dst)) vars_[in.dst] = v;
+            MR r = memRead(mem, in.arg, a);
+            if (r == MR::PageFault) return pageFault();
+            if (r == MR::Invalid) { violate(in.arg); return StepResult::Violation; }
+            if (storeVar(mem, in.dst, a) == MR::PageFault) return pageFault();
             break;
         }
         case Op::Write: {
-            MemResult r = memWrite(mem, in.arg, read(in.lhs));
-            if (r == MemResult::PageFault) {
-                pageFaults_.fetch_add(1, std::memory_order_relaxed);
-                return StepResult::PageFault;
-            }
-            if (r == MemResult::Invalid) { violate(in.arg); return StepResult::Violation; }
+            if (loadOperand(mem, in.lhs, a) == MR::PageFault) return pageFault();
+            MR r = memWrite(mem, in.arg, a);
+            if (r == MR::PageFault) return pageFault();
+            if (r == MR::Invalid) { violate(in.arg); return StepResult::Violation; }
             break;
         }
+
         case Op::Sleep:
             // Off the CPU for ticks tick+1 .. tick+X; ready again at tick+X+1.
             if (in.arg > 0) {
@@ -145,6 +140,7 @@ StepResult Process::step(IMemoryManager* mem, std::uint64_t tick) {
             break;  // never reached: skipLoopMarkers() steps over these
     }
 
+    if (mem) mem->endInstruction(id_);
     ++ip_;
     skipLoopMarkers();
     executed_.fetch_add(1, std::memory_order_release);
@@ -178,8 +174,7 @@ void Process::skipLoopMarkers() {
 void Process::finish() {
     // Variables and code live until the process ends; texts stay for the logs.
     std::vector<Instruction>().swap(code_);
-    std::vector<std::uint16_t>().swap(vars_);
-    std::vector<std::uint8_t>().swap(declared_);
+    std::vector<std::int8_t>().swap(symIndex_);
     std::unordered_map<std::uint32_t, std::uint16_t>().swap(localMem_);
     ip_ = 0;
     state_.store(State::Finished, std::memory_order_release);
