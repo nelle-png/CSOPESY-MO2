@@ -25,7 +25,7 @@ struct ConsoleHooks{
     std::function<void()> screenLs;
     std::function<void()> reportUtil;
 
-    // TODO (Role A): Add main-menu hooks for `process-smi` and `vmstat`:
+    // print the memory/CPU summary (process-smi) and detailed counters (vmstat)
     std::function<void()> processSmi;
     std::function<void()> vmstat;
 
