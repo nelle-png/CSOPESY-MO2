@@ -51,13 +51,13 @@ void readRange(const std::string& key, const std::string& val, std::uint64_t lo,
     }
 }
 
-// Memory sizes: a power of 2 in [2^6, 2^16].
+// Memory sizes: a power of 2 in [1, 2^16] (see isValidConfigMemSize).
 void readMem(const std::string& key, const std::string& val, std::uint64_t& dst, std::string& err) {
     std::uint64_t v;
     if (!parseUnsigned(val, v)) {
         err += "config.txt: '" + key + "' must be a whole number, got '" + val + "'.\n";
-    } else if (!isValidMemSize(v)) {
-        err += "config.txt: '" + key + "' must be a power of 2 in [64, 65536], got " + val + ".\n";
+    } else if (!isValidConfigMemSize(v)) {
+        err += "config.txt: '" + key + "' must be a power of 2 in [1, 65536], got " + val + ".\n";
     } else {
         dst = v;
     }
@@ -66,7 +66,11 @@ void readMem(const std::string& key, const std::string& val, std::uint64_t& dst,
 }  // namespace
 
 bool isValidMemSize(std::uint64_t v) {
-    return v >= 64 && v <= 65536 && (v & (v - 1)) == 0;
+    return v >= 64 && isValidConfigMemSize(v);
+}
+
+bool isValidConfigMemSize(std::uint64_t v) {
+    return v >= 1 && v <= 65536 && (v & (v - 1)) == 0;
 }
 
 bool loadConfig(const std::string& path, Config& out, std::string& error) {

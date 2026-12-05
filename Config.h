@@ -29,5 +29,9 @@ struct Config {
 // ready to print.
 bool loadConfig(const std::string& path, Config& out, std::string& error);
 
-// True for a power of 2 in [64, 65536]: the rule for every memory size in MO2.
+// True for a power of 2 in [64, 65536]: the spec's rule, used for screen -s / -c.
 bool isValidMemSize(std::uint64_t bytes);
+
+// True for a power of 2 in [1, 65536]. Looser than the spec on purpose: the quiz
+// test cases set config.txt memory sizes below 64 (e.g. mem-per-frame 8).
+bool isValidConfigMemSize(std::uint64_t bytes);

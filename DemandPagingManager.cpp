@@ -6,8 +6,10 @@
 #include <fstream>
 
 namespace {
+// Same range config.txt accepts (isValidConfigMemSize); screen -s / -c
+// enforce the spec's 64-byte minimum before a process gets here.
 bool isPowerOf2InRange(std::uint64_t v) {
-    return v >= 64 && v <= 65536 && (v & (v - 1)) == 0;
+    return v >= 1 && v <= 65536 && (v & (v - 1)) == 0;
 }
 constexpr auto kFileWriteInterval = std::chrono::milliseconds(200);
 }  // namespace

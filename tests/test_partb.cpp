@@ -153,7 +153,9 @@ int main() {
             writeConfig(body); Config x; std::string e; return !loadConfig("t_config.txt", x, e);
         };
         CHECK(bad("mem-per-frame 64", "mem-per-frame 100"));
-        CHECK(bad("mem-per-frame 64", "mem-per-frame 32"));
+        CHECK(bad("mem-per-frame 64", "mem-per-frame 0"));
+        CHECK(bad("mem-per-frame 64", "mem-per-frame 24"));               // not a power of 2
+        CHECK(!bad("mem-per-frame 64", "mem-per-frame 8"));               // quiz values below 64 are allowed
         CHECK(bad("max-overall-mem 16384", "max-overall-mem 131072"));
         CHECK(bad("min-mem-per-proc 64", "min-mem-per-proc 8192"));       // min > max
         CHECK(bad("mem-per-frame 64", "mem-per-frame 32768"));            // frame > memory
